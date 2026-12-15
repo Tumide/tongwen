@@ -137,3 +137,16 @@
     --search-row-site-logo-color: var(--dsw-alias-interactive-bg-hover);
   }
 }
+
+/* 回复所用角色卡标记（设置开启后显示） */
+.cardTag {
+  align-self: center;
+  margin-left: 2px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  background-color: var(--dsw-alias-bg-fill-tertiary, rgba(128, 128, 128, 0.12));
+  white-space: nowrap;
+}

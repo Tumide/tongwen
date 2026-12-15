@@ -1,4 +1,6 @@
+import { translate } from '../../i18n/index.js'
 import { formatDate } from '../../utils/format.js'
+import { Capacitor } from '@capacitor/core'
 import * as db from './db.js'
 import { replaceHistory, useChatStore } from './store.js'
 import type { Session } from './types.js'
@@ -12,6 +14,38 @@ const enqueueBackup = <T>(run: () => Promise<T>): Promise<T> => {
   const task = backupQueue.then(run)
   backupQueue = task.catch(() => {})
   return task
+}
+
+/**
+ * 导出包落盘：
+ * - Capacitor（App）环境：WebView 不支持 <a download> 的 blob 下载，改用 Filesystem 插件
+ *   把 ZIP 写入「文档/同文导出/」，返回完整路径供界面提示；
+ * - 浏览器环境：保持原来的临时链接下载。
+ */
+export const saveExportBlob = async (name: string, blob: Blob): Promise<string> => {
+  if (!Capacitor.isNativePlatform()) {
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    return name
+  }
+  const { Directory, Filesystem } = await import('@capacitor/filesystem')
+  const data = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '')
+    reader.onerror = () => reject(reader.error ?? new Error(translate('backupBlobReadFailed')))
+    reader.readAsDataURL(blob)
+  })
+  await Filesystem.writeFile({
+    path: `同文导出/${name}`,
+    data,
+    directory: Directory.Documents,
+    recursive: true,
+  })
+  return `Documents/同文导出/${name}`
 }
 
 const backupFileName = (date: Date) => `deepseek_data-${formatDate(date)}.zip`

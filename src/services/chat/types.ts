@@ -83,6 +83,10 @@ export type AssistantMessage = MessageBranch & {
   search?: boolean
   /** 本轮请求的系统信息快照；各回答版本独立保存，续写沿用。历史消息中缺省的快照保持为空。 */
   latestReminder?: string
+  /** 生成本回复时使用的人设卡名称；null/undefined = 默认助手（未启用卡）。用于回复标记展示。 */
+  cardName?: string | null
+  /** 生成本回复时激活的人设卡 ID：请求侧按它过滤历史（各卡剧情互不可见）；无标记旧轮次保留为共享背景 */
+  cardId?: string | null
   /** 是否允许作为续写前缀；仍需满足回复状态与内容限制。 */
   prefix: boolean
   status: ReplyStatus
@@ -114,10 +118,17 @@ export type Session = {
   messages: Message[]
   /** undefined 表示线性消息列表；null 表示空会话。 */
   rootMessageId?: string | null
+  /** 自定义分组 id（session-groups 注册表中的项）；null/undefined 表示未分组。分组被删后残留的 id 按未分组展示。 */
+  groupId?: string | null
+  /** 归档的会话在主列表隐藏，收进「已归档」分区。 */
+  archived?: boolean
 }
 
 /** 会话列表元数据；消息只在打开会话时加载。 */
-export type SessionSummary = Pick<Session, 'id' | 'title' | 'createdAt' | 'updatedAt'>
+export type SessionSummary = Pick<
+  Session,
+  'id' | 'title' | 'createdAt' | 'updatedAt' | 'groupId' | 'archived'
+>
 
 /** 显式提取字段，避免将完整会话的消息带进列表。 */
 export const toSessionSummary = (session: SessionSummary): SessionSummary => ({
@@ -125,4 +136,6 @@ export const toSessionSummary = (session: SessionSummary): SessionSummary => ({
   title: session.title,
   createdAt: session.createdAt,
   updatedAt: session.updatedAt,
+  groupId: session.groupId ?? null,
+  archived: session.archived ?? false,
 })

@@ -305,11 +305,22 @@ export const toRequestMessages = (
   question: UserMessage,
   prefix?: AssistantMessage,
   thinking = prefix?.thinking ?? false,
-  latestReminder?: string
+  latestReminder?: string,
+  /** deepseek-v4-pro 不支持 latest_reminder 消息类型（官方整单拒绝），传 false 全部跳过 */
+  reminderEnabled = true,
+  /** 当前激活卡 ID：按它过滤历史轮次（各卡剧情互不可见）；无标记旧轮次保留为共享背景 */
+  currentCardId?: string | null
 ): MessageParam[] => {
   const messages: MessageParam[] = []
   let previousReminder: string | undefined
   const appendReminder = (reminder: string | undefined) => {
+    if (!reminderEnabled) {
+      return
+    }
+    // 兼容：历史轮可能存着旧版超段快照（官方只认 5 段，多一段会整单拒绝），一律不注入。
+    if (reminder && reminder.split(',').length > 5) {
+      return
+    }
     // 仅在当前分支首次出现或内容变化时插入快照；缺少快照的消息保持原有内容。
     if (reminder && reminder !== previousReminder) {
       messages.push({ role: 'latest_reminder', content: reminder })
@@ -317,6 +328,12 @@ export const toRequestMessages = (
     }
   }
   for (const [user, reply] of getContextRounds(history)) {
+    // 按卡严格隔离：只保留与当前激活卡 ID 完全一致的轮次（复制卡=新 ID，见不到原卡剧情）。
+    // 无卡状态（currentCardId=null）只保留无卡阶段的轮次。无 cardId 的旧版本轮次一律过滤，
+    // 避免升级前遗留历史泄给其他卡（2026-11-21 用户实测发现泄露通道）。
+    if ((reply.cardId ?? null) !== (currentCardId ?? null)) {
+      continue
+    }
     // 历史提问没有文字、附件也都没有 serverId 时，提问为空，连同回答一起省略。
     if (!user.content && toFileBlocks(user.files).length === 0) {
       continue
@@ -345,3 +362,65 @@ export const toRequestMessages = (
 /** 思考用时（秒），至少 1 秒 */
 export const getThinkingSeconds = (startedAt: number, endedAt: number) =>
   Math.max(1, Math.round((endedAt - startedAt) / 1000))
+
+/**
+ * 上下文模式（同文扩展）：发送前按模式裁剪进入请求的历史轮次。
+ * - auto（默认）：从最新往回按估算 token 预算保留，超出预算的旧轮次不发送；
+ * - standard：固定保留最近若干轮；
+ * - max：保留全部；服务端报上下文超限时由调用方递增 extraDrop 重试。
+ */
+export type ContextTrimMode = 'auto' | 'standard' | 'max'
+
+/** auto 模式的估算 token 预算：主流模型 64K 上下文，预留本轮提问、回复与系统提示空间 */
+const AUTO_TOKEN_BUDGET = 48_000
+
+/** standard 模式固定保留的轮数 */
+const STANDARD_KEEP_ROUNDS = 12
+
+/** 附件 token 估算：附件按 file_id 引用、正文在服务端展开，客户端只能按保守值计入 */
+const PER_FILE_TOKEN_ESTIMATE = 4_000
+
+const estimateRoundTokens = (user: UserMessage, reply: AssistantMessage): number =>
+  user.content.length + getReplyText(reply).length + user.files.length * PER_FILE_TOKEN_ESTIMATE
+
+/** 按上下文模式裁剪历史：返回截断后的 history（保留其后的全部消息，含未配对的最新提问） */
+export const trimHistoryForContext = (
+  history: Message[],
+  mode: ContextTrimMode,
+  extraDrop = 0
+): Message[] => {
+  if (mode === 'max' && extraDrop <= 0) {
+    return history
+  }
+  /** 带原始下标收集可用轮次，用于把保留数量映射回 history 切片位置 */
+  const rounds: { start: number; tokens: number }[] = []
+  for (let i = 0; i + 1 < history.length; i++) {
+    const [user, reply] = [history[i], history[i + 1]]
+    if (user.role === 'user' && isUsableReply(reply)) {
+      rounds.push({ start: i, tokens: estimateRoundTokens(user, reply) })
+      i++
+    }
+  }
+  let keep = rounds.length
+  if (mode === 'standard') {
+    keep = Math.min(rounds.length, STANDARD_KEEP_ROUNDS)
+  } else if (mode === 'auto') {
+    let used = 0
+    keep = 0
+    for (let k = rounds.length - 1; k >= 0; k--) {
+      used += rounds[k].tokens
+      if (used > AUTO_TOKEN_BUDGET) {
+        break
+      }
+      keep++
+    }
+  }
+  keep = Math.max(0, keep - extraDrop)
+  if (keep >= rounds.length) {
+    return history
+  }
+  if (keep === 0) {
+    return []
+  }
+  return history.slice(rounds[rounds.length - keep].start)
+}

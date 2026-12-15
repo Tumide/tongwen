@@ -25,22 +25,37 @@ body {
   --ds-transition-duration-slow: 0.3s;
 }
 
+/* 界面字号：标准（默认 14px）/ 大 / 超大；--app-font-scale 缩放聊天正文，--ds-font-size-m 缩放界面基础字号 */
+body {
+  --app-font-scale: 1;
+}
+
+html[data-font-scale='l'] body {
+  --ds-font-size-m: 16px;
+  --app-font-scale: 1.15;
+}
+
+html[data-font-scale='xl'] body {
+  --ds-font-size-m: 18px;
+  --app-font-scale: 1.29;
+}
+
 body {
   --dsw-static-amber-100: rgb(254, 245, 231);
   --dsw-static-amber-400: rgb(247, 173, 49);
   --dsw-static-amber-500: rgb(245, 158, 11);
   --dsw-static-amber-600: rgb(221, 134, 41);
   --dsw-static-amber-900: rgb(39, 36, 31);
-  --dsw-static-blue-100: rgb(228, 237, 253);
-  --dsw-static-blue-200: rgb(211, 226, 255);
-  --dsw-static-blue-300: rgb(183, 200, 254);
-  --dsw-static-blue-400: rgb(103, 158, 254);
-  --dsw-static-blue-450: rgb(86, 134, 254);
-  --dsw-static-blue-500: rgb(57, 100, 254);
-  --dsw-static-blue-50: rgb(237, 243, 254);
-  --dsw-static-blue-600: rgb(72, 104, 178);
-  --dsw-static-blue-800: rgb(52, 65, 91);
-  --dsw-static-blue-900: rgb(40, 49, 66);
+  --dsw-static-blue-100: rgb(204, 238, 228);
+  --dsw-static-blue-200: rgb(178, 228, 213);
+  --dsw-static-blue-300: rgb(120, 208, 186);
+  --dsw-static-blue-400: rgb(45, 178, 148);
+  --dsw-static-blue-450: rgb(16, 152, 122);
+  --dsw-static-blue-500: rgb(10, 126, 100);
+  --dsw-static-blue-50: rgb(232, 246, 242);
+  --dsw-static-blue-600: rgb(16, 96, 78);
+  --dsw-static-blue-800: rgb(22, 62, 52);
+  --dsw-static-blue-900: rgb(20, 49, 42);
   --dsw-static-green-100: rgb(230, 250, 237);
   --dsw-static-green-400: rgb(78, 209, 126);
   --dsw-static-green-500: rgb(34, 197, 94);
@@ -76,16 +91,16 @@ body[data-ds-dark-theme] {
   --dsw-static-amber-500: rgb(245, 158, 11);
   --dsw-static-amber-600: rgb(221, 134, 41);
   --dsw-static-amber-900: rgb(39, 36, 31);
-  --dsw-static-blue-100: rgb(228, 237, 253);
-  --dsw-static-blue-200: rgb(211, 226, 255);
-  --dsw-static-blue-300: rgb(183, 200, 254);
-  --dsw-static-blue-400: rgb(103, 158, 254);
-  --dsw-static-blue-450: rgb(86, 134, 254);
-  --dsw-static-blue-500: rgb(57, 100, 254);
-  --dsw-static-blue-50: rgb(237, 243, 254);
-  --dsw-static-blue-600: rgb(72, 104, 178);
-  --dsw-static-blue-800: rgb(52, 65, 91);
-  --dsw-static-blue-900: rgb(40, 49, 66);
+  --dsw-static-blue-100: rgb(204, 238, 228);
+  --dsw-static-blue-200: rgb(178, 228, 213);
+  --dsw-static-blue-300: rgb(120, 208, 186);
+  --dsw-static-blue-400: rgb(45, 178, 148);
+  --dsw-static-blue-450: rgb(16, 152, 122);
+  --dsw-static-blue-500: rgb(10, 126, 100);
+  --dsw-static-blue-50: rgb(232, 246, 242);
+  --dsw-static-blue-600: rgb(16, 96, 78);
+  --dsw-static-blue-800: rgb(22, 62, 52);
+  --dsw-static-blue-900: rgb(20, 49, 42);
   --dsw-static-green-100: rgb(230, 250, 237);
   --dsw-static-green-400: rgb(78, 209, 126);
   --dsw-static-green-500: rgb(34, 197, 94);
@@ -128,6 +143,7 @@ body {
   --dsw-alias-brand-primary-invert: var(--dsw-static-blue-500);
   --dsw-alias-brand-primary: var(--dsw-static-blue-500);
   --dsw-alias-brand-text: var(--dsw-static-blue-500);
+  --tongwen-chat-bg-overlay: rgba(255, 255, 255, 0.87);
   --dsw-alias-button-contrast-fill: var(--dsw-static-neutral-bluish-700);
   --dsw-alias-button-elevated-fill: var(--dsw-static-neutral-bluish-00);
   --dsw-alias-button-ghost-active-border: var(--dsw-static-blue-300);
@@ -179,6 +195,7 @@ body[data-ds-dark-theme] {
   --dsw-alias-brand-primary-invert: var(--dsw-static-neutral-bluish-00);
   --dsw-alias-brand-primary: var(--dsw-static-blue-450);
   --dsw-alias-brand-text: var(--dsw-static-blue-400);
+  --tongwen-chat-bg-overlay: rgba(0, 0, 0, 0.8);
   --dsw-alias-button-contrast-fill: var(--dsw-static-neutral-bluish-50);
   --dsw-alias-button-elevated-fill: var(--dsw-static-neutral-bluish-750);
   --dsw-alias-button-ghost-active-border: var(--dsw-static-blue-600);
@@ -250,4 +267,64 @@ body {
   --dsw-font-s-strong-14: 500 14px/22px var(--dsw-font-family);
 
   --dsw-font-xs-13: 13px/20px var(--dsw-font-family);
+}
+
+/* ===== 同文多主题主色（番茄小说式可选），默认青碧无覆盖 ===== */
+
+body[data-accent='tomato'] {
+  --dsw-static-blue-50: rgb(254, 235, 232);
+  --dsw-static-blue-100: rgb(254, 215, 211);
+  --dsw-static-blue-200: rgb(254, 193, 187);
+  --dsw-static-blue-300: rgb(252, 160, 152);
+  --dsw-static-blue-400: rgb(242, 106, 96);
+  --dsw-static-blue-450: rgb(230, 68, 56);
+  --dsw-static-blue-500: rgb(196, 56, 46);
+  --dsw-static-blue-600: rgb(160, 52, 44);
+  --dsw-static-blue-800: rgb(94, 32, 28);
+  --dsw-static-blue-900: rgb(70, 26, 23);
+}
+
+body[data-accent='tomato'][data-ds-dark-theme] {
+  --dsw-static-blue-600: rgb(190, 74, 64);
+  --dsw-static-blue-800: rgb(120, 44, 38);
+  --dsw-static-blue-900: rgb(90, 36, 32);
+}
+
+body[data-accent='tangerine'] {
+  --dsw-static-blue-50: rgb(254, 242, 230);
+  --dsw-static-blue-100: rgb(254, 228, 203);
+  --dsw-static-blue-200: rgb(254, 212, 174);
+  --dsw-static-blue-300: rgb(253, 190, 132);
+  --dsw-static-blue-400: rgb(247, 150, 55);
+  --dsw-static-blue-450: rgb(235, 120, 10);
+  --dsw-static-blue-500: rgb(205, 102, 9);
+  --dsw-static-blue-600: rgb(170, 88, 20);
+  --dsw-static-blue-800: rgb(102, 58, 20);
+  --dsw-static-blue-900: rgb(77, 45, 20);
+}
+
+body[data-accent='violet'] {
+  --dsw-static-blue-50: rgb(243, 239, 254);
+  --dsw-static-blue-100: rgb(230, 223, 252);
+  --dsw-static-blue-200: rgb(212, 201, 250);
+  --dsw-static-blue-300: rgb(181, 166, 244);
+  --dsw-static-blue-400: rgb(147, 118, 237);
+  --dsw-static-blue-450: rgb(122, 84, 230);
+  --dsw-static-blue-500: rgb(104, 70, 204);
+  --dsw-static-blue-600: rgb(86, 58, 168);
+  --dsw-static-blue-800: rgb(52, 38, 100);
+  --dsw-static-blue-900: rgb(40, 30, 77);
+}
+
+body[data-accent='azure'] {
+  --dsw-static-blue-50: rgb(237, 243, 254);
+  --dsw-static-blue-100: rgb(228, 237, 253);
+  --dsw-static-blue-200: rgb(211, 226, 255);
+  --dsw-static-blue-300: rgb(183, 200, 254);
+  --dsw-static-blue-400: rgb(103, 158, 254);
+  --dsw-static-blue-450: rgb(86, 134, 254);
+  --dsw-static-blue-500: rgb(57, 100, 254);
+  --dsw-static-blue-600: rgb(72, 104, 178);
+  --dsw-static-blue-800: rgb(52, 65, 91);
+  --dsw-static-blue-900: rgb(40, 49, 66);
 }

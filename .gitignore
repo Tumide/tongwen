@@ -9,3 +9,19 @@ build/
 .env.*
 !.env.example
 tmp/
+
+# ---- 同文开源排除项（敏感/构建产物）----
+android/tongwen-release.jks
+android/tongwen-release.jks.pass
+android/keystore.properties
+android/keystore.properties.txt
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/
+*.apk
+demo_export/
+capacitor.config.ts.bak
+HANDOVER-zcode.md
+示例卡/

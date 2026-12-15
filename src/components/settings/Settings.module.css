@@ -440,3 +440,100 @@
     max-width: 100%;
   }
 }
+
+/* 人设卡：整块可编辑的卡片文本域（角色卡模块 v0） */
+.persona {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.personaTextarea {
+  width: 100%;
+  min-height: 200px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 0.5px solid var(--color-border-secondary, #888780);
+  border-radius: 12px;
+  background: var(--color-background-secondary, transparent);
+  color: var(--color-text-primary, inherit);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.personaTextarea:focus {
+  outline: none;
+  border-color: var(--color-border-primary, #5f5e5a);
+}
+
+.personaActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 协议弹窗按钮行：同 personaActions 布局，但两行之间留出纵向间距（外链行与关闭行不贴脸） */
+.eulaActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* 人设卡使用须知：多条说明按原始换行展示 */
+.personaNoticeText {
+  white-space: pre-line;
+}
+
+/* DeepSeek 链接导入（角色卡/导入模块 v1） */
+.deepseekImport {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deepseekImportRow {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.deepseekImportInput {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 0.5px solid var(--color-border-secondary, #888780);
+  border-radius: 10px;
+  background: var(--color-background-secondary, transparent);
+  color: var(--color-text-primary, inherit);
+  font: inherit;
+  font-size: 13px;
+}
+
+.deepseekImportInput:focus {
+  outline: none;
+  border-color: var(--color-border-primary, #5f5e5a);
+}
+
+.deepseekImportInput:disabled {
+  opacity: 0.6;
+}
+
+/* 协议全文展示 */
+.eulaText {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--dsw-alias-label-primary, inherit);
+}
+
+/* 协议弹窗正文可滚动：dialog 定高 500px，长文本超出部分滚动查看 */
+.eulaMain {
+  overflow-y: auto;
+}

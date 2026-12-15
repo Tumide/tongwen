@@ -1,23 +1,40 @@
-# chat-demo
+# 同文 (Tongwen)
 
 [English](README.md) | 简体中文
 
-基于 DeepSeek API 的静态聊天示例。无需应用后端，浏览器直接请求配置的 API 服务。
+一款基于 [DeepSeek 官方开源 chat-demo](https://github.com/deepseek-ai/chat-demo)（MIT）改造的 AI 聊天应用：Web 版浏览器直连 API，另附 Capacitor 安卓壳打包方案。BYOK（Bring Your Own Key）模式——API Key 由用户自行填写、仅存本地，不经手任何第三方服务器。
 
-点击 [在线体验](https://deepseek-ai.github.io/chat-demo/) 即可使用，也可以前往 [Releases](https://github.com/deepseek-ai/deepseek-chat-demo/releases) 下载压缩包，解压后双击 `index.html` 在本地使用，无需安装或构建。首次使用时，请在设置中填写 API Key。
+> 本项目为 chat-demo 的 fork，在原版基础上做了大量增强。原版 MIT 版权声明见 [LICENSE](LICENSE)。
 
-## 运行
+## 在原版之上新增 / 增强
+
+- **人设卡系统**：创建、编辑、导入/导出角色卡，按会话绑定，侧栏快速切换
+- **EULA 启动门控**（EulaGate）与 WebView 安全防护（WebviewGuard）
+- **余额查询面板**（BalanceModal）
+- **聊天背景自定义**（chatbg）
+- **DeepSeek 历史记录导入**（deepseekImport）
+- **出厂重置**（factoryReset）与备份恢复增强
+- **Android 原生打包**：Capacitor + Gradle，release 签名构建流程完备
+- 界面主题、布局、国际化文案多处改进
+
+## 保留的原版能力
+
+- 多会话、自动标题、重命名与删除；编辑提问、重新生成和切换消息分支。
+- 流式回答、深度思考、智能搜索、链接阅读与来源引用；支持停止和符合条件的继续生成。
+- 附件上传、粘贴与拖拽，语音输入和回复朗读。
+- Markdown、代码高亮、KaTeX 公式和 Mermaid 图表。
+- 简体中文与英文、浅色与深色主题、移动端布局、历史导入导出。
+
+## 运行（Web 版）
 
 准备 Node.js 22.12+ 和 pnpm：
 
 ```sh
-git clone https://github.com/deepseek-ai/chat-demo.git
-cd chat-demo
+git clone https://github.com/Tumide/tongwen.git
+cd tongwen
 pnpm install
-pnpm dev
+pnpm dev    # http://localhost:8090
 ```
-
-打开 http://localhost:8090 。
 
 生成静态产物：
 
@@ -25,51 +42,38 @@ pnpm dev
 pnpm build
 ```
 
-产物位于 `dist/`，可部署到静态服务器，也可直接打开 `dist/index.html`。直接打开时，浏览器和 API 服务需允许 `file://` 页面的存储与跨域请求。
+产物位于 `dist/`。APK 打包用的是 BYOK 直连变体：
 
-## 功能
+```sh
+NODE_ENV=production npx rspack build -c rspack.config.apk.ts
+```
 
-- 多会话、自动标题、重命名与删除；编辑提问、重新生成和切换消息分支。
-- 流式回答、深度思考、智能搜索、链接阅读与来源引用；支持停止和符合条件的继续生成。
-- 附件上传、粘贴与拖拽，语音输入和回复朗读；移动端录音时输入框首行显示实时频谱。
-- Markdown、代码高亮、KaTeX 公式和 Mermaid 图表。
-- 简体中文与英文、浅色与深色主题、移动端布局、位置设置、历史导入导出。
+## Android 打包
+
+依赖 JDK 21 与 Android SDK：
+
+```sh
+npx cap copy android     # 将前端产物同步进 Android 工程
+cd android
+./gradlew assembleDebug              # debug 包，无需签名
+./gradlew assembleRelease            # release 包，需要签名配置
+```
+
+### 签名配置（自行准备，不入库）
+
+在 `android/keystore.properties` 中填写：
+
+```properties
+storeFile=/absolute/path/to/your.jks
+storePassword=your_password
+keyAlias=your_alias
+keyPassword=your_password
+```
 
 ## 数据
 
-API Key 和设置保存在浏览器 localStorage，会话及附件原件保存在 IndexedDB，本地数据按浏览器用户配置和站点源（origin）隔离。发送对话、上传附件和使用语音功能时，相应内容会提交给配置的 API 服务。
-
-设置中的历史导入导出使用 ZIP 格式。导入会在确认并校验成功后替换全部本地会话和附件；导出包含会话与本地可用的图片原件，不包含 API Key、设置或非图片附件原件。格式与保留范围见[历史导入导出](src/services/chat/history/README.md)。
-
-设置 → 数据管理 → 删除所有对话，会在确认后清空全部本地会话、附件原件和未发送的草稿，停止正在生成的回复并回到新对话。API Key 和其他设置保留，已上传到 API 服务的文件不受影响。
-
-## 开发
-
-| 命令          | 用途                |
-| ------------- | ------------------- |
-| `pnpm dev`    | 启动开发服务器      |
-| `pnpm build`  | 构建到 `dist/`      |
-| `pnpm type`   | TypeScript 类型检查 |
-| `pnpm lint`   | oxlint 检查         |
-| `pnpm format` | oxfmt 格式化        |
-
-[rspack.config.ts](rspack.config.ts) 默认连接 `https://api.deepseek.com`。`createConfig({ apiOrigin, devServer })` 支持自定义 API 地址和开发服务器代理。
-
-聊天默认使用 `deepseek-flash`，通过 Anthropic 兼容的 Messages / Files API 通信；语音使用 ASR / TTS 接口。请求使用搜索、链接阅读、标题和 `latest_reminder` 等扩展，接入服务需支持相应能力。附件实际支持的格式以服务端校验为准。
-
-```text
-src/
-  app/                 应用布局、主题与全局样式
-  components/          聊天、设置、Markdown 等界面组件
-  i18n/                中英文文案
-  services/
-    api/               API 请求、SSE 与协议类型
-    chat/              会话、消息分支、本地存储与历史导入导出
-    markdown/          Markdown 解析、代码高亮与图表
-    speech/            录音与朗读
-  utils/               通用工具
-```
+API Key 和设置保存在浏览器 WebView 的 localStorage，会话及附件原件保存在 IndexedDB，全部本地存储。无遥测、无上报、无内置中转，流量直达 api.deepseek.com。
 
 ## 许可证
 
-[MIT](LICENSE)。构建会将许可证复制到 `dist/LICENSE`，分发时请一并保留；第三方依赖遵循各自的许可证。
+[MIT](LICENSE)。基于 [deepseek-ai/chat-demo](https://github.com/deepseek-ai/chat-demo) 修改，保留原版权声明；修改部分版权归本项目作者所有。

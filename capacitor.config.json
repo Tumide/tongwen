@@ -1,0 +1,16 @@
+{
+  "appId": "com.tongwen.app",
+  "appName": "同文",
+  "webDir": "dist",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto"
+  },
+  "plugins": {
+    "Keyboard": {
+      "resizeOnFullScreen": true
+    }
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}

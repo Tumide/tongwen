@@ -89,6 +89,10 @@ export const toggleReadAloud = (
   }
   const controller = new AbortController()
   const context = new AudioContext({ sampleRate: TTS_SAMPLE_RATE })
+  // 自动朗读等无手势场景：AudioContext 可能被 autoplay 策略暂停，尝试恢复
+  if (context.state === 'suspended') {
+    void context.resume().catch(() => {})
+  }
   current = { controller, context }
   useReadAloud.setState({ messageId, status: 'loading' })
   // 音色在开始朗读时读取，设置中切换后下一次朗读生效

@@ -15,16 +15,22 @@ const locationName = (location: UserLocation | null, locale: Locale): string => 
   return getRegionName(location.region, locale)
 }
 
-/** 模型约定的五项信息；日期与星期使用浏览器本地时区，避免 UTC 日期跨日。 */
+/**
+ * 官方约定的五段运行时信息：日期、星期（按提醒语言）、位置（可空）、平台、语言。
+ * 官方对 latest_reminder 内容做强格式校验（恰好 5 段，多一段即解析错位报「unknown platform」），
+ * 不得携带卡名等自定义内容；人设卡信号由 system 尾部承载（store.ts）。
+ * 日期与星期使用浏览器本地时区，避免 UTC 日期跨日。
+ */
 export const createLatestReminder = (
   { locale, location }: { locale: Locale; location: UserLocation | null },
   now = new Date()
 ): string => {
-  return [
+  const lines = [
     formatDate(now),
     new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(now),
     locationName(location, locale),
     'Web',
     translate('latestReminderLanguage'),
-  ].join(',')
+  ]
+  return lines.join(',')
 }

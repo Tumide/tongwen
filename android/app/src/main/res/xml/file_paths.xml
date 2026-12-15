@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider 可分享路径收紧（2026-11-21 安全加固）：当前应用未实际调用
+     FileProvider（模板默认声明），路径仅限导出目录，避免整盘外部存储可授 URI -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-path name="tongwen_exports" path="Documents/同文导出/" />
+</paths>

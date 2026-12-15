@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  网络安全配置(替代原 android:usesCleartextTraffic="false",默认行为不变):
+  - 全局禁止明文 HTTP(base-config=false,与 2026-11-21 安全加固批次保持一致);
+  - 仅对演示服务器 36.134.83.129 放行明文——宣传视频演示包直链(tongwen-demo.zip)使用;
+    App 层导入白名单(demoImport 变体)仍先行校验,分发版不含该白名单条目,
+    故分发版实际无法向此地址发起任何请求。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">36.134.83.129</domain>
+    </domain-config>
+</network-security-config>

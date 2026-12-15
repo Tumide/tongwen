@@ -1,7 +1,13 @@
 import clsx from 'clsx'
 import { memo, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
-import { IconEditOutline16, IconEllipsisOutline16, IconTrashOutline16 } from '../base/icons.js'
+import {
+  IconCheckOutline16,
+  IconDataOutline16,
+  IconEditOutline16,
+  IconEllipsisOutline16,
+  IconTrashOutline16,
+} from '../base/icons.js'
 import { renameSession, selectSession } from '../../services/chat/store.js'
 import type { SessionSummary } from '../../services/chat/types.js'
 import { IconButton } from '../base/IconButton.js'
@@ -13,10 +19,14 @@ export const SessionItem = memo(function SessionItem({
   session,
   active,
   onDelete,
+  onMove,
+  onArchive,
 }: {
   session: SessionSummary
   active: boolean
   onDelete: () => void
+  onMove?: () => void
+  onArchive?: () => void
 }) {
   const t = useTranslate()
   const [editing, setEditing] = useState(false)
@@ -59,6 +69,26 @@ export const SessionItem = memo(function SessionItem({
       <div className={styles.action} onClick={(event) => event.stopPropagation()}>
         <Menu
           options={[
+            ...(onMove
+              ? [
+                  {
+                    key: 'move',
+                    label: t('sessionItemMoveToGroup'),
+                    icon: <IconDataOutline16 />,
+                    onSelect: onMove,
+                  },
+                ]
+              : []),
+            ...(onArchive
+              ? [
+                  {
+                    key: 'archive',
+                    label: session.archived ? t('sessionItemUnarchive') : t('sessionItemArchive'),
+                    icon: <IconCheckOutline16 />,
+                    onSelect: onArchive,
+                  },
+                ]
+              : []),
             {
               key: 'rename',
               label: t('sessionItemMenuRenameOption'),

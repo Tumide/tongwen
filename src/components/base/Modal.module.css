@@ -20,6 +20,9 @@
   box-sizing: border-box;
   width: 380px;
   max-width: calc(100vw - 32px);
+  /* 内容超高时卡片不超出视口（换卡 20 张/协议全文等长弹窗），留遮罩边距 */
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   padding: 22px 24px;
   border-radius: 24px;
   font-size: 14px;
@@ -57,6 +60,9 @@
 }
 
 .main {
+  /* 长内容在标题/按钮固定的情况下内部滚动（min-height:0 允许 flex 收缩） */
+  min-height: 0;
+  overflow-y: auto;
   color: var(--dsw-alias-label-secondary);
 }
 

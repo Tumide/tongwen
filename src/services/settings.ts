@@ -7,6 +7,12 @@ export type Locale = 'zh-CN' | 'en-US'
 /** 主题偏好；默认跟随系统 */
 export type ThemePreference = 'light' | 'dark' | 'system'
 
+/** 上下文模式：自动=按估算预算收缩历史；标准=固定保留最近轮数；最大化=尽量全部，超限自动截断重试 */
+export type ContextMode = 'auto' | 'standard' | 'max'
+
+/** 界面字号：标准 / 大 / 超大，映射到根字号变量 */
+export type FontScale = 'm' | 'l' | 'xl'
+
 /** 本机设置，存 localStorage：API Key、语言、主题、位置、朗读音色、深度思考与智能搜索开关、侧边栏收起状态 */
 type Settings = {
   apiKey: string | null
@@ -17,6 +23,12 @@ type Settings = {
   thinking: boolean
   search: boolean
   siderCollapsed: boolean
+  contextMode: ContextMode
+  fontScale: FontScale
+  /** 回复完成后自动朗读（方案B；朗读音色走 ttsVoice） */
+  autoSpeak: boolean
+  /** 回复下方显示该回复所用人设卡名称；默认关闭 */
+  showCardTag: boolean
 }
 
 const KEYS = {
@@ -28,6 +40,10 @@ const KEYS = {
   thinking: 'chat-demo:thinking',
   search: 'chat-demo:search',
   siderCollapsed: 'chat-demo:sider-collapsed',
+  contextMode: 'chat-demo:context-mode',
+  fontScale: 'chat-demo:font-scale',
+  autoSpeak: 'chat-demo:auto-speak',
+  showCardTag: 'chat-demo:show-card-tag',
 } as const
 
 const read = (key: string) => {
@@ -87,6 +103,18 @@ const initialThemePreference = (): ThemePreference => {
 /** 未保存过时使用服务端默认音色 stella（海星） */
 const initialTtsVoice = (): TtsVoice => (read(KEYS.ttsVoice) === 'tide' ? 'tide' : 'stella')
 
+/** 未保存过时默认自动模式 */
+const initialContextMode = (): ContextMode => {
+  const saved = read(KEYS.contextMode)
+  return saved === 'standard' || saved === 'max' ? saved : 'auto'
+}
+
+/** 未保存过时使用标准字号 */
+const initialFontScale = (): FontScale => {
+  const saved = read(KEYS.fontScale)
+  return saved === 'l' || saved === 'xl' ? saved : 'm'
+}
+
 export const useSettings = create<Settings>(() => ({
   apiKey: read(KEYS.apiKey),
   locale: initialLocale(),
@@ -96,6 +124,10 @@ export const useSettings = create<Settings>(() => ({
   thinking: read(KEYS.thinking) === 'true',
   search: read(KEYS.search) === 'true',
   siderCollapsed: read(KEYS.siderCollapsed) === 'true',
+  contextMode: initialContextMode(),
+  fontScale: initialFontScale(),
+  autoSpeak: read(KEYS.autoSpeak) === 'true',
+  showCardTag: read(KEYS.showCardTag) === 'true',
 }))
 
 export const setLocale = (locale: Locale) => {
@@ -137,4 +169,24 @@ export const setSearch = (search: boolean) => {
 export const setSiderCollapsed = (siderCollapsed: boolean) => {
   write(KEYS.siderCollapsed, String(siderCollapsed))
   useSettings.setState({ siderCollapsed })
+}
+
+export const setContextMode = (contextMode: ContextMode) => {
+  write(KEYS.contextMode, contextMode)
+  useSettings.setState({ contextMode })
+}
+
+export const setFontScale = (fontScale: FontScale) => {
+  write(KEYS.fontScale, fontScale)
+  useSettings.setState({ fontScale })
+}
+
+export const setAutoSpeak = (autoSpeak: boolean) => {
+  write(KEYS.autoSpeak, String(autoSpeak))
+  useSettings.setState({ autoSpeak })
+}
+
+export const setShowCardTag = (showCardTag: boolean) => {
+  write(KEYS.showCardTag, String(showCardTag))
+  useSettings.setState({ showCardTag })
 }

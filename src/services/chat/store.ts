@@ -1,8 +1,13 @@
 import { create } from 'zustand'
 import { createId } from '../../utils/id.js'
-import { ApiError, streamMessage } from '../api/client.js'
+import { ApiError, API_ORIGIN, streamMessage } from '../api/client.js'
+import { getActiveCardId, getActiveCardName, getActiveCardText } from './persona.js'
+import { accumulateUsage, isPeakNow } from './pricing.js'
+import { useBalanceModal } from '../../components/base/balanceState.js'
+import { showToast } from '../../components/base/toastState.js'
+import { describeReadAloudError, toggleReadAloud } from '../speech/readAloud.js'
 import type { ChatModel, CreateMessageRequest } from '../api/types.js'
-import { extractFileIds, getFileErrorCode, isRetryableApiError } from '../api/errors.js'
+import { extractFileIds, getFileErrorCode, isContextLengthError, isRetryableApiError } from '../api/errors.js'
 import { cancelUpload, describeUploadError, uploadAttachment, useUploads } from '../attachments.js'
 import { useSettings } from '../settings.js'
 import { appendBranch, getVisibleMessages, normalizeSession, selectVersion } from './branches.js'
@@ -19,8 +24,10 @@ import {
   applyEvent,
   canContinueReply,
   getContextRounds,
+  getReplyText,
   settleReply,
   toRequestMessages,
+  trimHistoryForContext,
 } from './reply.js'
 import {
   toSessionSummary,
@@ -31,15 +38,93 @@ import {
   type SessionSummary,
   type UserMessage,
 } from './types.js'
+import { translate } from '../../i18n/index.js'
 
-/** deepseek-flash 同时支持深度思考与图片输入 */
-const MODEL: ChatModel = 'deepseek-flash'
+/** 默认模型：构建期注入（官方直连为 deepseek-flash，网关渠道为实际模型名，见 rspack.config.ts） */
+const DEFAULT_MODEL: ChatModel = __CHAT_MODEL__ as ChatModel
+
+const MODEL_STORAGE_KEY = 'chat-demo:chat-model'
+
+/**
+ * 当前选中模型：设置页可切换，未选择时回落到构建默认。
+ * 白名单校验与设置页选项集合保持一致（构建默认 + 官方现役两个），
+ * 存量坏值（如无效的 deepseek-v4.1-flash）自动回落默认，避免请求必报错。
+ */
+const KNOWN_MODELS: readonly string[] = [
+  ...new Set([DEFAULT_MODEL as string, 'deepseek-flash', 'deepseek-v4-pro']),
+]
+
+const getModel = (): ChatModel => {
+  try {
+    const saved = localStorage.getItem(MODEL_STORAGE_KEY)
+    if (saved && KNOWN_MODELS.includes(saved)) return saved as ChatModel
+    return DEFAULT_MODEL
+  } catch {
+    return DEFAULT_MODEL
+  }
+}
+
+/** 保存模型选择；传空串即回落默认 */
+const saveModel = (model: string): void => {
+  try {
+    localStorage.setItem(MODEL_STORAGE_KEY, model)
+  } catch {
+    /* 隐私模式下静默失败 */
+  }
+}
+
+/** 设置页读取/修改当前模型（请求侧统一走 getModel） */
+export const getSelectedModel = (): ChatModel => getModel()
+export const setSelectedModel = saveModel
+
+/** 思考强度：标准=模型默认（不传预算），简短=限制思考预算省费，深入=放宽上限想得更细 */
+export type ThinkingLevel = 'standard' | 'brief' | 'deep'
+const THINKING_LEVEL_KEY = 'chat-demo:thinking-level'
+export const THINKING_BUDGET: Record<Exclude<ThinkingLevel, 'standard'>, number> = {
+  brief: 1024,
+  deep: 16384,
+}
+
+export const getThinkingLevel = (): ThinkingLevel => {
+  try {
+    const value = localStorage.getItem(THINKING_LEVEL_KEY) as ThinkingLevel | null
+    return value === 'brief' || value === 'deep' ? value : 'standard'
+  } catch {
+    return 'standard'
+  }
+}
+
+export const setThinkingLevel = (level: ThinkingLevel): void => {
+  try {
+    localStorage.setItem(THINKING_LEVEL_KEY, level)
+  } catch {
+    /* 静默失败 */
+  }
+}
+
+/** 构建请求的 thinking 参数：仅官方直连端点注入预算（网关渠道不支持该参数） */
+const buildThinkingParam = (enabled: boolean) => {
+  if (!enabled) {
+    return { type: 'disabled' as const }
+  }
+  const level = getThinkingLevel()
+  if (level !== 'standard' && API_ORIGIN === 'https://api.deepseek.com') {
+    return { type: 'enabled' as const, budget_tokens: THINKING_BUDGET[level] }
+  }
+  return { type: 'enabled' as const }
+}
 /** 所有生成请求统一携带的助手身份说明 */
 const SYSTEM_PROMPT = '该助手为DeepSeek，由深度求索公司创造。'
 /** 保留最近打开的详情；当前会话、生成中及尚未成功保存的会话不淘汰。 */
 const SESSION_CACHE_LIMIT = 5
 /** 安全审核固定开启，所有请求都走扩展模式 */
 const SAFETY_CHECK = { level: 'high' } as const
+
+/** v4-pro 不支持图片输入：发图被整单拒绝时在服务端报错后追加人话提醒 */
+const IMAGE_UNSUPPORTED_PATTERN = /images? are not supported by this model/i
+
+/** 服务端读不出文件内容（图片格式不受支持/文档解析失败或为空）时追加的通用提醒 */
+const FILE_READ_PATTERN = /unsupported image|was parsed with|could not be decoded|failed to recognize/i
 /** 服务端判定 file_id 失效后，重新补传并重发的最多次数（不含首次请求） */
 const FILE_RETRY_LIMIT = 2
 /** 退避基数，第 n 次重试等待 2^n 倍；连续失败达到上限就放弃，把原始报错展示出来 */
@@ -103,7 +188,11 @@ const getStreamController = (id: string) => {
 }
 
 const sameSummary = (a: SessionSummary, b: SessionSummary) =>
-  a.title === b.title && a.createdAt === b.createdAt && a.updatedAt === b.updatedAt
+  a.title === b.title &&
+  a.createdAt === b.createdAt &&
+  a.updatedAt === b.updatedAt &&
+  (a.groupId ?? null) === (b.groupId ?? null) &&
+  (a.archived ?? false) === (b.archived ?? false)
 
 const sessionAccess = new Map<string, number>()
 const unsavedSessions = new Set<string>()
@@ -260,7 +349,7 @@ const createReply = (): AssistantMessage => {
     id: createId(),
     role: 'assistant',
     createdAt: Date.now(),
-    model: MODEL,
+    model: getModel(),
     thinking,
     search,
     prefix: true,
@@ -474,6 +563,46 @@ export const renameSession = (id: string, title: string) => {
       ),
     }))
     void db.renameSession(id, title).catch(db.reportStorageError('rename session'))
+  }
+}
+
+/** 移动会话到自定义分组（null = 移出分组）；未打开的会话直接改列表元数据并写库。 */
+export const setSessionGroup = (id: string, groupId: string | null) => {
+  if (get().importingHistory || deletingSessions.has(id)) {
+    return
+  }
+  if (getSession(id)) {
+    updateSession(id, (session) => ({ ...session, groupId }))
+    persist(id)
+  } else {
+    set((state) => ({
+      sessions: state.sessions.map((session) =>
+        session.id === id ? { ...session, groupId } : session
+      ),
+    }))
+    void db
+      .updateSessionMeta(id, { groupId })
+      .catch(db.reportStorageError('set session group'))
+  }
+}
+
+/** 归档 / 取消归档会话；归档的会话在主列表隐藏，收进「已归档」分区。 */
+export const setSessionArchived = (id: string, archived: boolean) => {
+  if (get().importingHistory || deletingSessions.has(id)) {
+    return
+  }
+  if (getSession(id)) {
+    updateSession(id, (session) => ({ ...session, archived }))
+    persist(id)
+  } else {
+    set((state) => ({
+      sessions: state.sessions.map((session) =>
+        session.id === id ? { ...session, archived } : session
+      ),
+    }))
+    void db
+      .updateSessionMeta(id, { archived })
+      .catch(db.reportStorageError('set session archived'))
   }
 }
 
@@ -709,7 +838,7 @@ export const continueReply = (sessionId: string, messageId: string) => {
   const reply: AssistantMessage = {
     ...previous,
     // 未记录请求配置的回复，续写时使用默认模型和当前开关。
-    model: previous.model ?? MODEL,
+    model: previous.model ?? getModel(),
     thinking: previous.thinking ?? thinking,
     search: previous.search ?? search,
     status: 'pending',
@@ -975,6 +1104,8 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
   streamFlushes.set(sessionId, flush)
 
   try {
+    /** 上下文超限重试：每多丢弃 4 轮旧历史再试，直到成功或轮次丢尽 */
+    let extraDropRounds = 0
     for (let attempt = 0; ; attempt += 1) {
       /** 附件补齐前出错属于上传失败，请求还没有发出 */
       let preparing = true
@@ -983,29 +1114,71 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         const prepared = await prepareFiles(sessionId, request, controller.signal)
         preparing = false
         // 附件就绪后获取本轮信息；续写沿用原回答快照，重新生成的快照独立保存。
+        // 提醒快照=官方 5 段运行时信息（latest_reminder 格式官方强校验，不能携带卡名等自定义内容）；
+        // 切卡信号改由 system 承载（下方 systemPrompt，两模型通用）。
+        const cardName = getActiveCardName()
+        const cardId = getActiveCardId()
         const latestReminder = prepared.prefix
           ? prepared.prefix.latestReminder
-          : createLatestReminder(useSettings.getState())
-        reply = { ...reply, latestReminder }
+          : createLatestReminder(useSettings.getState(), new Date())
+        reply = { ...reply, latestReminder, cardName: cardName ?? translate('defaultAssistantName'), cardId }
         updateReply(sessionId, reply)
         persist(sessionId)
-        const messages = toRequestMessages(
+        // 上下文模式：发送前按设置裁剪进入请求的历史轮次
+        const historyForRequest = trimHistoryForContext(
           prepared.history,
+          useSettings.getState().contextMode,
+          extraDropRounds
+        )
+        // deepseek-v4-pro 不支持服务端工具（智能搜索/网页阅读）、标题生成与 latest_reminder
+        // 消息类型，请求前按模型裁剪，否则官方直接拒绝整个请求（见官方报错文案）
+        const model = initial.model ?? getModel()
+        const supportsServerFeatures = model !== 'deepseek-v4-pro'
+        const messages = toRequestMessages(
+          historyForRequest,
           prepared.question,
           prepared.prefix,
           initial.thinking ?? false,
-          latestReminder
+          latestReminder,
+          supportsServerFeatures,
+          cardId
         )
+        // 切卡信号（system 尾部承载，自由文本无格式校验，两模型通用）：
+        // - 有卡：卡全文 + 生效指令；本轮卡名与上一轮回复的卡名不同=刚切卡，指令升级为强提醒
+        //   （对抗长剧情历史惯性——只靠弱声明模型会顺着旧剧情继续演）。
+        // - 空卡：明确退出角色扮演（每轮带）。空卡不拼「以此卡人设回复」：硬指派空设定会逼模型虚构人设。
+        const cardText = getActiveCardText().trim()
+        let lastCardName: string | null = null
+        for (let i = historyForRequest.length - 1; i >= 0; i--) {
+          const previous = historyForRequest[i]
+          if (previous.role === 'assistant') {
+            lastCardName = (previous as AssistantMessage).cardName ?? null
+            break
+          }
+        }
+        const justSwitched = cardName !== lastCardName
+        const systemPrompt = cardText
+          ? `${cardText}\n\n${translate(
+              justSwitched ? 'personaSwitchNotice' : 'latestReminderActiveCard',
+              { name: cardName ?? '' }
+            )}`
+          : cardName
+            ? `${SYSTEM_PROMPT}\n\n${translate('personaExitNotice')}`
+            : SYSTEM_PROMPT
         const events = streamMessage(
           useSettings.getState().apiKey ?? '',
           {
-            model: initial.model ?? MODEL,
-            system: SYSTEM_PROMPT,
+            model,
+            system: systemPrompt,
             messages,
-            thinking: { type: initial.thinking ? 'enabled' : 'disabled' },
+            thinking: buildThinkingParam(initial.thinking),
             safety_check: SAFETY_CHECK,
-            tools: serverTools(initial.search ?? false),
-            ...(titleRequests.has(controller) ? { title: { enabled: true } } : {}),
+            ...(supportsServerFeatures
+              ? { tools: serverTools(initial.search ?? false) }
+              : {}),
+            ...(supportsServerFeatures && titleRequests.has(controller)
+              ? { title: { enabled: true } }
+              : {}),
           },
           controller.signal
         )
@@ -1032,6 +1205,22 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
           }
         }
         reply = settleReply(reply, 'done', Date.now())
+        if (reply.usage && reply.model) {
+          accumulateUsage(reply.model, reply.usage, isPeakNow())
+        }
+        // 自动朗读：设置开启且回复有正文时自动朗读（音色跟随「朗读音色」设置）
+        if (
+          useSettings.getState().autoSpeak &&
+          reply.stopReason !== 'refusal' &&
+          !controller.signal.aborted
+        ) {
+          const spoken = getReplyText(reply)
+          if (spoken.trim()) {
+            toggleReadAloud(sessionId, spoken, (error) =>
+              showToast(describeReadAloudError(error))
+            )
+          }
+        }
         break
       } catch (error) {
         if (controller.signal.aborted) {
@@ -1046,6 +1235,18 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
             retryable: isRetryableApiError(error),
           })
           break
+        }
+        // 上下文超限：丢弃更多旧轮次后自动重试（服务端 400/413 且文案命中上下文类关键词）
+        if (
+          attempt < 4 &&
+          !receivedContent &&
+          extraDropRounds < 48 &&
+          isContextLengthError(error) &&
+          !controller.signal.aborted
+        ) {
+          extraDropRounds += 4
+          showToast(translate('contextTruncatedRetry'))
+          continue
         }
         // 附件失效：重新补传后重发。收到过内容块（含丢弃的客户端工具）后不自动重发。
         if (
@@ -1063,10 +1264,22 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         if (error instanceof ApiError && error.kind === 'interrupted' && reply.stopReason) {
           // 已收到 message_delta 的结束原因，只是缺了结尾的 message_stop
           reply = settleReply(reply, 'done', Date.now())
+          if (reply.usage && reply.model) {
+            accumulateUsage(reply.model, reply.usage, isPeakNow())
+          }
         } else if (error instanceof ApiError) {
+          if (error.status === 402) {
+            useBalanceModal.getState().openModal()
+          }
+          // 模型读不了文件（v4-pro 无视觉/图片格式不受支持/文档解析失败）时，在服务端原文后追加人话提醒
+          const imageHint = IMAGE_UNSUPPORTED_PATTERN.test(error.message)
+            ? `\n\n${translate('errorImageNotSupportedHint')}`
+            : FILE_READ_PATTERN.test(error.message)
+              ? `\n\n${translate('errorFileReadHint')}`
+              : ''
           reply = settleReply(reply, 'error', Date.now(), {
             kind: error.kind,
-            message: error.message,
+            message: error.message + imageHint,
             status: error.status,
             localMessage: error.localMessage,
           })

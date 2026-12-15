@@ -19,6 +19,12 @@ const cssLoader = {
 type ConfigOptions = {
   /** 公开 API 的地址，注入为 __API_ORIGIN__ */
   apiOrigin?: string
+  /** 请求携带的模型名，注入为 __CHAT_MODEL__；官方直连用 deepseek-flash，网关用渠道实际模型名 */
+  chatModel?: string
+  /** 构建时间戳字符串，注入为 __BUILD_TIME__，设置页展示用 */
+  buildTime?: string
+  /** 演示构建开关，注入为 __DEMO_IMPORT__：true 时导入链接白名单额外放行演示直链（仅演示机专用构建，分发版关闭） */
+  demoImport?: boolean
   /** 开发服务器配置，支持本地接口代理 */
   devServer?: Configuration['devServer']
 }
@@ -26,6 +32,9 @@ type ConfigOptions = {
 /** 创建构建配置，支持自定义 API 地址和开发服务器选项 */
 export const createConfig = ({
   apiOrigin = 'https://api.deepseek.com',
+  chatModel = 'deepseek-flash',
+  buildTime = new Date().toLocaleString('zh-CN', { hour12: false }),
+  demoImport = false,
   devServer,
 }: ConfigOptions = {}): Configuration => ({
   mode: dev ? 'development' : 'production',
@@ -39,7 +48,8 @@ export const createConfig = ({
     cssFilename: 'static/css/[name].[contenthash:8].css',
     cssChunkFilename: 'static/css/async/[name].[contenthash:8].css',
     assetModuleFilename: 'static/media/[name].[contenthash:8][ext]',
-    clean: true,
+    // 本机沙箱 trash 不可靠，改为覆盖写入不清目录；旧 hash 文件会残留但不影响 index.html 引用
+    clean: false,
   },
   devtool: dev ? 'cheap-module-source-map' : false,
   // 开发模式预编译异步模块，保持首次加载代码高亮和公式时的页面状态
@@ -80,7 +90,12 @@ export const createConfig = ({
       scriptLoading: 'defer',
       meta: { 'application-version': version },
     }),
-    new rspack.DefinePlugin({ __API_ORIGIN__: JSON.stringify(apiOrigin) }),
+    new rspack.DefinePlugin({
+      __API_ORIGIN__: JSON.stringify(apiOrigin),
+      __CHAT_MODEL__: JSON.stringify(chatModel),
+      __BUILD_TIME__: JSON.stringify(buildTime),
+      __DEMO_IMPORT__: JSON.stringify(demoImport),
+    }),
     new rspack.CopyRspackPlugin({
       patterns: [{ from: path.resolve(root, 'LICENSE'), to: 'LICENSE', toType: 'file' }],
     }),
@@ -90,4 +105,4 @@ export const createConfig = ({
 })
 
 // eslint-disable-next-line import/no-default-export
-export default defineConfig(createConfig())
+export default defineConfig(createConfig({ apiOrigin: '' }))

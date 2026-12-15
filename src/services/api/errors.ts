@@ -80,6 +80,16 @@ export const extractFileIds = (message: string): string[] => [
   ...new Set(message.match(/file-api-[\w-]+/g) ?? []),
 ]
 
+/** 服务端上下文超限的文案特征：400/413 且命中上下文长度类关键词 */
+const CONTEXT_LENGTH_PATTERN =
+  /context length|maximum context|CONTEXT_LENGTH|too many tokens|input.{0,20}exceed/i
+
+/** 识别「输入超出模型上下文上限」：交给上下文模式裁剪历史后重试 */
+export const isContextLengthError = (error: unknown): boolean =>
+  error instanceof ApiError &&
+  (error.status === 400 || error.status === 413) &&
+  CONTEXT_LENGTH_PATTERN.test(error.message)
+
 /** 上传失败里能识别出具体原因的情况；其余统一按「上传失败」处理 */
 export type UploadErrorCode = 'fileCountLimit' | 'storageLimit' | 'parseFailed'
 

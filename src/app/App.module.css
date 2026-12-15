@@ -18,6 +18,12 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  background-image: linear-gradient(var(--tongwen-chat-bg-overlay, transparent), var(--tongwen-chat-bg-overlay, transparent)),
+    var(--tongwen-chat-bg, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: local;
 }
 
 .saveError {

@@ -58,6 +58,13 @@ const syncTheme = () => {
     appliedTheme = theme
     applyTheme(theme)
   }
+  // 字号跟随设置变化，作用于根字号变量（theme.css 中按 data-font-scale 覆盖）
+  const scale = useSettings.getState().fontScale
+  if (scale === 'm') {
+    document.documentElement.removeAttribute('data-font-scale')
+  } else {
+    document.documentElement.setAttribute('data-font-scale', scale)
+  }
 }
 
 /** 首屏渲染前同步应用一次，之后随主题设置与系统深浅色变化更新 */

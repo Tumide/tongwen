@@ -4,7 +4,12 @@
  * 声明 deepseek_web_search / deepseek_read_url 或设置 safety_check.level 为 high 时进入扩展模式。
  */
 
-export type ChatModel = 'deepseek-flash' | 'deepseek-v4-pro'
+export type ChatModel =
+  | 'deepseek-v4.1-flash'
+  | 'deepseek-v4-pro'
+  | 'deepseek-flash'
+  | 'deepseek-chat'
+  | 'deepseek-reasoner'
 
 // ---------- 响应：内容块 ----------
 
@@ -177,7 +182,8 @@ export type CreateMessageRequest = {
   system: string
   messages: MessageParam[]
   thinking: { type: 'enabled' | 'disabled' }
-  tools: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
+  /** 服务端工具；部分模型（如 deepseek-v4-pro）不支持，请求中可省略 */
+  tools?: (DeepseekWebSearchTool | DeepseekReadUrlTool)[]
   safety_check: { level: 'high' }
   title?: { enabled: boolean }
 }

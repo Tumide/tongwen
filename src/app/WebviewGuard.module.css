@@ -1,0 +1,36 @@
+/* WebView 版本守卫页（布局沿用首启协议门） */
+.gate {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: var(--dsw-alias-bg-base, #1a1a1a);
+  z-index: 1000;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  gap: 12px;
+  padding: 20px;
+  border: 0.5px solid var(--dsw-alias-border-secondary, #444);
+  border-radius: 16px;
+  background-color: var(--dsw-alias-bg-card, #232323);
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary, inherit);
+}
+
+.body {
+  font-size: 13px;
+  line-height: 1.7;
+  word-break: break-word;
+  color: var(--dsw-alias-label-primary, inherit);
+}

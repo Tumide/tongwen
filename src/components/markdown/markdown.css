@@ -3,6 +3,12 @@
   color: var(--dsw-alias-label-primary);
 }
 
+/* 界面字号缩放：跟随 --app-font-scale（theme.css 按 data-font-scale 定义），覆盖 font 简写里的固定值 */
+.ds-markdown {
+  font-size: calc(16px * var(--app-font-scale, 1));
+  line-height: calc(28px * var(--app-font-scale, 1));
+}
+
 .ds-markdown strong {
   font-weight: 600;
 }
